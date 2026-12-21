@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Если вы ссылаетесь на этот проект, используйте приведённые ниже данные."
+title: "Vibe Monitor — монитор ЦП, ОЗУ, диска, сети и температур"
+abstract: "Компактный виджет рабочего стола Windows 7–11 (WPF, .NET Framework 4.8): загрузка CPU по потокам, RAM, GPU, диск, сеть, IP-адреса, температуры ACPI, версия Windows, аптайм, RDP, модели железа, накопители и SMART, текстовый отчёт при запуске."
+type: software
+authors:
+  - name: "Zverandr"
+    alias: "Zverandr"
+    website: "https://github.com/Zverandr"
+version: "1.0.0"
+date-released: "2026-12-21"
+repository-code: "https://github.com/Zverandr/vibe-monitor"
+keywords:
+  - "windows"
+  - "monitor"
+  - "wpf"
+  - "csharp"
+  - "cpu"
+  - "ram"
+  - "gpu"
+  - "system-information"
+  - "widget"

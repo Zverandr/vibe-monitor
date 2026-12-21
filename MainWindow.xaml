@@ -1,0 +1,782 @@
+<Window x:Class="CpuRamMonitor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Vibe Monitor"
+        SizeToContent="WidthAndHeight"
+        MinWidth="180"
+        MaxWidth="320"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        FontFamily="Segoe UI"
+        Loaded="Window_Loaded"
+        SizeChanged="Window_SizeChanged"
+        Closing="Window_Closing">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="TextPrimary" Color="#FFE6E6E6" />
+        <SolidColorBrush x:Key="TextMuted" Color="#FFE6E6E6" />
+        <SolidColorBrush x:Key="CpuAccent" Color="#55B9FF" />
+        <SolidColorBrush x:Key="RamAccent" Color="#7CD98C" />
+        <SolidColorBrush x:Key="DiskAccent" Color="#FFC46B" />
+        <SolidColorBrush x:Key="NetAccent" Color="#B591FF" />
+        <SolidColorBrush x:Key="GpuAccent" Color="#5FE0C0" />
+        <SolidColorBrush x:Key="TempNormal" Color="#FFE6E6E6" />
+        <SolidColorBrush x:Key="TempWarm" Color="#FFC46B" />
+        <SolidColorBrush x:Key="TempHot" Color="#FF8A8A" />
+
+        <Style x:Key="CloseGlyph" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFE6E6E6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Padding" Value="4,0,0,2" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="#FFFF6B6B" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="IpLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="IpValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="9.5" />
+            <Setter Property="Foreground" Value="#FFE6E6E6" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ToolTip" Value="Нажмите, чтобы скопировать" />
+            <EventSetter Event="MouseLeftButtonDown" Handler="IpText_MouseLeftButtonDown" />
+        </Style>
+
+        <Style x:Key="SummaryValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="9.5" />
+            <Setter Property="Foreground" Value="#FFE6E6E6" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <!-- Значение в блоке «железо»: своя строка во всю ширину окна. -->
+        <Style x:Key="HardwareValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="9.5" />
+            <Setter Property="Foreground" Value="#FFE6E6E6" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,1,0,0" />
+        </Style>
+
+        <Style x:Key="HardwareMuted" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,1,0,0" />
+        </Style>
+
+        <Style x:Key="TempValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TempNormal}" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Температура внутри строки с моделью железа. -->
+        <Style x:Key="InlineTempSmall" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TempNormal}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Обводки блоков: цвет соответствует акценту блока и плавно гаснет книзу. -->
+        <LinearGradientBrush x:Key="CpuEdge" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#B055B9FF" Offset="0" />
+            <GradientStop Color="#2E55B9FF" Offset="0.65" />
+            <GradientStop Color="#1455B9FF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="RamEdge" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#B07CD98C" Offset="0" />
+            <GradientStop Color="#2E7CD98C" Offset="0.65" />
+            <GradientStop Color="#147CD98C" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GpuEdge" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#B05FE0C0" Offset="0" />
+            <GradientStop Color="#2E5FE0C0" Offset="0.65" />
+            <GradientStop Color="#145FE0C0" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="DiskEdge" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#B0FFC46B" Offset="0" />
+            <GradientStop Color="#2EFFC46B" Offset="0.65" />
+            <GradientStop Color="#14FFC46B" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="NetEdge" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#B0B591FF" Offset="0" />
+            <GradientStop Color="#2EB591FF" Offset="0.65" />
+            <GradientStop Color="#14B591FF" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="InfoEdge" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#8FB9CCDD" Offset="0" />
+            <GradientStop Color="#24B9CCDD" Offset="0.65" />
+            <GradientStop Color="#10B9CCDD" Offset="1" />
+        </LinearGradientBrush>
+
+        <!-- Карточка одного блока нагрузки: отделяет CPU, RAM, GPU, диск и сеть. -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="#FF151B21" />
+            <Setter Property="BorderBrush" Value="{StaticResource InfoEdge}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="8,6" />
+        </Style>
+
+        <Style TargetType="ContextMenu">
+            <Setter Property="Background" Value="#F21A2126" />
+            <Setter Property="Foreground" Value="#FFE6E6E6" />
+            <Setter Property="BorderBrush" Value="#33FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <StackPanel IsItemsHost="True"
+                                        KeyboardNavigation.DirectionalNavigation="Cycle" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="MenuItem">
+            <Setter Property="Foreground" Value="#FFE6E6E6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="ItemBackground"
+                                Background="Transparent"
+                                CornerRadius="6"
+                                Margin="4,1"
+                                Padding="8,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="18" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="CheckGlyph"
+                                           Text="✓"
+                                           FontSize="11"
+                                           Foreground="{StaticResource CpuAccent}"
+                                           Visibility="Collapsed"
+                                           VerticalAlignment="Center" />
+                                <ContentPresenter Grid.Column="1"
+                                                  ContentSource="Header"
+                                                  RecognizesAccessKey="True"
+                                                  VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CheckGlyph" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBackground" Property="Background" Value="#22FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Separator">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Margin="10,4" Background="#26FFFFFF" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="Root"
+            CornerRadius="14"
+            BorderBrush="#26FFFFFF"
+            BorderThickness="1"
+            Padding="11,8,11,10"
+            MouseLeftButtonDown="Root_MouseLeftButtonDown">
+        <Border.Style>
+            <Style TargetType="Border">
+                <!-- Непрозрачный фон: рабочий стол сквозь виджет не просвечивает. -->
+                <Setter Property="Background" Value="#FF101519" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Background" Value="#FF171E24" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem x:Name="TopmostItem"
+                          Header="Поверх всех окон"
+                          IsCheckable="True"
+                          IsChecked="True"
+                          Click="Topmost_Click" />
+                <MenuItem x:Name="AutostartItem"
+                          Header="Запускать при входе"
+                          IsCheckable="True"
+                          ToolTip="Задача планировщика с правами администратора — без запроса UAC"
+                          Click="Autostart_Click" />
+                <MenuItem Header="Обновить IP-адреса" Click="RefreshIp_Click" />
+                <MenuItem x:Name="SwapTempItem"
+                          Header="Поменять местами CPU и чипсет"
+                          IsCheckable="True"
+                          Click="SwapTemperatures_Click" />
+                <MenuItem Header="Сбросить позицию" Click="ResetPosition_Click" />
+                <Separator />
+                <MenuItem Header="Выход" Foreground="#FF9E9E" Click="Exit_Click" />
+            </ContextMenu>
+        </Border.ContextMenu>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Заголовок -->
+            <Grid Grid.Row="0" Margin="0,0,0,1">
+                <TextBlock Text="Vibe Monitor"
+                           FontSize="9"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextMuted}"
+                           VerticalAlignment="Center" />
+                <TextBlock x:Name="CloseButton"
+                           Text="✕"
+                           Style="{StaticResource CloseGlyph}"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           ToolTip="Закрыть"
+                           MouseLeftButtonDown="Close_Click" />
+            </Grid>
+
+            <!-- CPU -->
+            <Border Grid.Row="1"
+                    Style="{StaticResource Card}"
+                    BorderBrush="{StaticResource CpuEdge}"
+                    Margin="0,6,0,0">
+                <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="5" Height="5" Fill="{StaticResource CpuAccent}" Margin="0,0,6,0" />
+                    <TextBlock Text="CPU"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center" />
+                    <TextBlock x:Name="CpuDetail"
+                               FontSize="9"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center"
+                               Margin="6,0,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="CpuTempText"
+                               Text=""
+                               Style="{StaticResource TempValue}"
+                               Margin="0,0,6,0" />
+                    <TextBlock x:Name="CpuValue"
+                               Text="—"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <UniformGrid x:Name="CpuCorePanel"
+                             Grid.Row="1"
+                             Grid.ColumnSpan="2"
+                             Rows="1"
+                             Margin="0,4,0,0" />
+
+                <!-- Модель процессора, чипсет и плата — прямо в блоке загрузки CPU. -->
+                <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,2,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ProcessorText"
+                                   Text="…"
+                                   Style="{StaticResource HardwareMuted}" />
+                        <TextBlock x:Name="CpuMhzText"
+                                   Grid.Column="1"
+                                   Text=""
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   TextAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Margin="8,0,0,0" />
+                    </Grid>
+                    <WrapPanel Margin="0,1,0,0">
+                        <TextBlock x:Name="PlatformText"
+                                   Text=""
+                                   Style="{StaticResource HardwareMuted}"
+                                   Margin="0" />
+                        <TextBlock x:Name="ChipsetTempText"
+                                   Text=""
+                                   Style="{StaticResource InlineTempSmall}"
+                                   Margin="6,1,0,0" />
+                    </WrapPanel>
+                </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- RAM -->
+            <Border Grid.Row="2"
+                    Style="{StaticResource Card}"
+                    BorderBrush="{StaticResource RamEdge}"
+                    Margin="0,5,0,0">
+                <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="5" Height="5" Fill="{StaticResource RamAccent}" Margin="0,0,6,0" />
+                    <TextBlock Text="RAM"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center" />
+                    <TextBlock x:Name="RamModules"
+                               FontSize="9"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center"
+                               Margin="6,0,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="RamDetail"
+                               Text=""
+                               FontSize="9"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,6,0" />
+                    <TextBlock x:Name="RamValue"
+                               Text="—"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <Canvas x:Name="RamCanvas"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="2"
+                        Height="17"
+                        Margin="0,2,0,0"
+                        ClipToBounds="True"
+                        Background="Transparent"
+                        SizeChanged="Chart_SizeChanged">
+                    <Polygon x:Name="RamFill" Fill="#387CD98C" />
+                    <Polyline x:Name="RamLine"
+                              Stroke="{StaticResource RamAccent}"
+                              StrokeThickness="1.4"
+                              StrokeLineJoin="Round" />
+                </Canvas>
+
+                <!-- Модель, тип и частота модулей — в блоке загрузки RAM. -->
+                <TextBlock x:Name="RamModelText"
+                           Grid.Row="2"
+                           Grid.ColumnSpan="2"
+                           Text="…"
+                           Style="{StaticResource HardwareMuted}" />
+                </Grid>
+            </Border>
+
+            <!-- Видеокарта: загрузка GPU. Скрывается, если Windows не отдаёт счётчики. -->
+            <Border x:Name="GpuStatsPanel"
+                    Grid.Row="3"
+                    Style="{StaticResource Card}"
+                    BorderBrush="{StaticResource GpuEdge}"
+                    Margin="0,5,0,0"
+                    Visibility="Collapsed">
+                <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="5" Height="5" Fill="{StaticResource GpuAccent}" Margin="0,0,6,0" />
+                    <TextBlock Text="GPU"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center" />
+                    <TextBlock x:Name="GpuDetail"
+                               FontSize="9"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center"
+                               Margin="6,0,0,0"
+                               MaxWidth="140"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <TextBlock x:Name="GpuValue"
+                           Grid.Column="1"
+                           Text="—"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextPrimary}"
+                           VerticalAlignment="Center" />
+
+                <Canvas x:Name="GpuCanvas"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="2"
+                        Height="17"
+                        Margin="0,2,0,0"
+                        ClipToBounds="True"
+                        Background="Transparent"
+                        SizeChanged="Chart_SizeChanged">
+                    <Polygon x:Name="GpuFill" Fill="#385FE0C0" />
+                    <Polyline x:Name="GpuLine"
+                              Stroke="{StaticResource GpuAccent}"
+                              StrokeThickness="1.4"
+                              StrokeLineJoin="Round" />
+                </Canvas>
+
+                <!-- Модель видеокарты и драйвер — в блоке загрузки GPU. -->
+                <TextBlock x:Name="GpuText"
+                           Grid.Row="2"
+                           Grid.ColumnSpan="2"
+                           Text="…"
+                           Style="{StaticResource HardwareMuted}" />
+                </Grid>
+            </Border>
+
+            <!-- Диск -->
+            <Border Grid.Row="4"
+                    Style="{StaticResource Card}"
+                    BorderBrush="{StaticResource DiskEdge}"
+                    Margin="0,5,0,0">
+                <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="5" Height="5" Fill="{StaticResource DiskAccent}" Margin="0,0,6,0" />
+                    <TextBlock Text="ДИСК"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center" />
+                    <TextBlock x:Name="DiskSummaryText"
+                               FontSize="9"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center"
+                               Margin="6,0,0,0" />
+                </StackPanel>
+
+                <TextBlock x:Name="DiskValue"
+                           Grid.Column="1"
+                           Text="—"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextPrimary}"
+                           VerticalAlignment="Center" />
+
+                <Canvas x:Name="DiskCanvas"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="2"
+                        Height="17"
+                        Margin="0,2,0,0"
+                        ClipToBounds="True"
+                        Background="Transparent"
+                        SizeChanged="Chart_SizeChanged">
+                    <Polygon x:Name="DiskFill" Fill="#38FFC46B" />
+                    <Polyline x:Name="DiskLine"
+                              Stroke="{StaticResource DiskAccent}"
+                              StrokeThickness="1.4"
+                              StrokeLineJoin="Round" />
+                </Canvas>
+
+                <!-- Накопители: модель, объём, температура и полоса места. -->
+                <StackPanel x:Name="DiskList"
+                            Grid.Row="2"
+                            Grid.ColumnSpan="2"
+                            Margin="0,1,0,0" />
+                </Grid>
+            </Border>
+
+            <!-- Сеть -->
+            <Border Grid.Row="5"
+                    Style="{StaticResource Card}"
+                    BorderBrush="{StaticResource NetEdge}"
+                    Margin="0,5,0,0">
+                <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="5" Height="5" Fill="{StaticResource NetAccent}" Margin="0,0,6,0" />
+                    <TextBlock Text="СЕТЬ"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock x:Name="NetSpeeds"
+                           Grid.Column="1"
+                           Text="—"
+                           FontSize="9.5"
+                           Foreground="#FFE6E6E6"
+                           VerticalAlignment="Center" />
+
+                <Canvas x:Name="NetCanvas"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="2"
+                        Height="17"
+                        Margin="0,2,0,0"
+                        ClipToBounds="True"
+                        Background="Transparent"
+                        SizeChanged="Chart_SizeChanged">
+                    <Polygon x:Name="NetFill" Fill="#38B591FF" />
+                    <Polyline x:Name="NetLine"
+                              Stroke="{StaticResource NetAccent}"
+                              StrokeThickness="1.4"
+                              StrokeLineJoin="Round" />
+                </Canvas>
+
+                <!-- Параметры подключения — в том же блоке, что и график сети. -->
+                <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,5,0,0">
+                    <Border Height="1" Background="#26B591FF" Margin="0,0,0,5" />
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Text="ПОДКЛЮЧЕНИЕ" Style="{StaticResource IpLabel}" />
+                        <TextBlock x:Name="LinkSpeedText"
+                                   Grid.Column="1"
+                                   Text="…"
+                                   Style="{StaticResource SummaryValue}" />
+
+                        <TextBlock Grid.Row="1"
+                                   Text="ЛОКАЛЬНЫЙ IP"
+                                   Style="{StaticResource IpLabel}"
+                                   Margin="0,3,0,0" />
+                        <TextBlock x:Name="LocalIpText"
+                                   Grid.Row="1"
+                                   Grid.Column="1"
+                                   Text="…"
+                                   Style="{StaticResource IpValue}"
+                                   Margin="0,3,0,0" />
+
+                        <TextBlock Grid.Row="2"
+                                   Text="ВНЕШНИЙ IP"
+                                   Style="{StaticResource IpLabel}"
+                                   Margin="0,3,0,0" />
+                        <TextBlock x:Name="ExternalIpText"
+                                   Grid.Row="2"
+                                   Grid.Column="1"
+                                   Text="…"
+                                   Style="{StaticResource IpValue}"
+                                   Margin="0,3,0,0" />
+
+                        <TextBlock Grid.Row="3"
+                                   Text="ШЛЮЗ"
+                                   Style="{StaticResource IpLabel}"
+                                   Margin="0,3,0,0" />
+                        <TextBlock x:Name="GatewayText"
+                                   Grid.Row="3"
+                                   Grid.Column="1"
+                                   Text="…"
+                                   Style="{StaticResource IpValue}"
+                                   Margin="0,3,0,0" />
+
+                        <TextBlock Grid.Row="4"
+                                   Text="DNS"
+                                   Style="{StaticResource IpLabel}"
+                                   Margin="0,3,0,0" />
+                        <TextBlock x:Name="DnsText"
+                                   Grid.Row="4"
+                                   Grid.Column="1"
+                                   Text="…"
+                                   Style="{StaticResource IpValue}"
+                                   Margin="0,3,0,0" />
+
+                        <TextBlock Grid.Row="5"
+                                   Text="ИМЯ В СЕТИ"
+                                   Style="{StaticResource IpLabel}"
+                                   Margin="0,3,0,0" />
+                        <TextBlock x:Name="ComputerNameText"
+                                   Grid.Row="5"
+                                   Grid.Column="1"
+                                   Text="…"
+                                   Style="{StaticResource IpValue}"
+                                   Margin="0,3,0,0" />
+                    </Grid>
+                </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Система: пользователь, версия Windows, запуск, аптайм, RDP -->
+            <Border Grid.Row="6"
+                    Style="{StaticResource Card}"
+                    BorderBrush="{StaticResource InfoEdge}"
+                    Margin="0,5,0,0">
+                <StackPanel>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="ПОЛЬЗОВАТЕЛЬ"
+                               Style="{StaticResource IpLabel}" />
+                    <TextBlock x:Name="UserNameText"
+                               Grid.Row="0"
+                               Grid.Column="1"
+                               Text="…"
+                               Style="{StaticResource IpValue}"
+                               Margin="0,3,0,0" />
+
+                    <TextBlock Grid.Row="1"
+                               Text="WINDOWS"
+                               Style="{StaticResource IpLabel}"
+                               Margin="0,3,0,0" />
+                    <StackPanel Grid.Row="1"
+                                Grid.Column="1"
+                                Margin="0,3,0,0">
+                        <TextBlock x:Name="WindowsText"
+                                   Text="…"
+                                   Style="{StaticResource SummaryValue}"
+                                   ToolTip="Нажмите, чтобы скопировать"
+                                   MouseLeftButtonDown="IpText_MouseLeftButtonDown" />
+                        <TextBlock x:Name="WindowsBuildText"
+                                   Text=""
+                                   FontSize="9"
+                                   Foreground="{StaticResource TextMuted}"
+                                   TextAlignment="Right"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="2"
+                               Text="ЗАПУСК"
+                               Style="{StaticResource IpLabel}"
+                               Margin="0,3,0,0" />
+                    <TextBlock x:Name="BootTimeText"
+                               Grid.Row="2"
+                               Grid.Column="1"
+                               Text="…"
+                               Style="{StaticResource SummaryValue}"
+                               ToolTip="Дата и время запуска Windows"
+                               Margin="0,3,0,0" />
+
+                    <TextBlock Grid.Row="3"
+                               Text="АПТАЙМ"
+                               Style="{StaticResource IpLabel}"
+                               Margin="0,3,0,0" />
+                    <TextBlock x:Name="UptimeText"
+                               Grid.Row="3"
+                               Grid.Column="1"
+                               Text="…"
+                               Style="{StaticResource SummaryValue}"
+                               Margin="0,3,0,0" />
+
+                    <TextBlock Grid.Row="4"
+                               Text="RDP"
+                               Style="{StaticResource IpLabel}"
+                               Margin="0,3,0,0" />
+                    <TextBlock x:Name="RdpText"
+                               Grid.Row="4"
+                               Grid.Column="1"
+                               Text="…"
+                               Style="{StaticResource SummaryValue}"
+                               Margin="0,3,0,0" />
+                </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
